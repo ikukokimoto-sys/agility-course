@@ -160,6 +160,13 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
       <thead><tr><th>#</th><th>種類</th><th>横(m)</th><th>奥行(m)</th></tr></thead>
       <tbody id="list"></tbody>
     </table></div>
+    <div class="row"><button id="coordBtn" type="button" class="primary">座標入りのコース図を作る</button></div>
+    <div id="coordPrev" hidden>
+      <img id="coordImg" alt="座標入りのコース図" style="width:100%;border:1px solid var(--line);border-radius:6px">
+      <div class="row"><button id="coordSave" type="button">画像を保存</button></div>
+      <p class="note" style="margin-top:0">iPad・iPhoneは、図を長押しして写真に保存もできます。</p>
+    </div>
+    <div class="row"><span id="coordMsg" class="msg" style="margin-left:0"></span></div>
 
     <h2>障害物を置く（手動で追加）</h2>
     <div class="obs" id="obsBtns"></div>
@@ -2378,7 +2385,9 @@ function refreshUI(){
     tr.onclick=()=>select(o);list.appendChild(tr);
   });
   if(!state.objects.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.style.cssText='text-align:left;color:var(--muted)';td.textContent='まだ障害物がありません';tr.appendChild(td);list.appendChild(tr);}
+  coordStale();
 }
+let coordStale=()=>{};
 /* positions to measure on site: one point (centre) for bar-type obstacles, two end points for the others; x from the left edge, y from the bottom edge */
 function endPoints(o){
   const HALF={weave:3.3,aframe:2.1,dogwalk:5.25,seesaw:1.8},g=o.group;g.updateMatrixWorld(true);
@@ -2847,6 +2856,67 @@ document.getElementById('usdzBtn').onclick=async()=>{
     }catch(err){msg.textContent='ARを開けませんでした：'+(err&&err.message||'');}
     btn.disabled=false;
   };
+})();
+/* コース図の上に座標を書き込んだ画像（現地で測る用） */
+(function(){
+  const btn=document.getElementById('coordBtn'),save=document.getElementById('coordSave'),box=document.getElementById('coordPrev'),im=document.getElementById('coordImg'),msg=document.getElementById('coordMsg');
+  const sg=v=>{const n=Math.round(v*10)/10;return n===0?'0.0':(n>0?'+':'−')+Math.abs(n).toFixed(1);};
+  const sig=()=>JSON.stringify([state.W,state.D,state.objects.map((o,i)=>[o.label||i+1,endPoints(o)])]);
+  let made='',canvas=null;
+  function draw(){
+    const src=state.texture&&state.texture.image,cw=state.W>=state.D?2400:Math.round(2400*state.W/state.D),k=cw/state.W,ch=Math.round(state.D*k),fs=Math.round(Math.max(cw,ch)/80),foot=Math.round(fs*2.4);
+    const c=document.createElement('canvas');c.width=cw;c.height=ch+foot;const x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,cw,ch+foot);
+    if(src)x.drawImage(src,0,0,cw,ch);
+    else{x.strokeStyle='#C9D3DC';x.lineWidth=1;for(let i=0;i<=state.W;i++){x.beginPath();x.moveTo(i*k,0);x.lineTo(i*k,ch);x.stroke();}for(let i=0;i<=state.D;i++){x.beginPath();x.moveTo(0,ch-i*k);x.lineTo(cw,ch-i*k);x.stroke();}}
+    /* where the diagram already has something drawn: labels keep away from it */
+    const q=8,sw=Math.ceil(cw/q),sh=Math.ceil(ch/q),t=document.createElement('canvas');t.width=sw;t.height=sh;const tx=t.getContext('2d');tx.drawImage(c,0,0,cw,ch,0,0,sw,sh);
+    const d=tx.getImageData(0,0,sw,sh).data,hist={};let bg=0,best=0;
+    for(let i=0;i<d.length;i+=4){const h=(d[i]>>4)<<8|(d[i+1]>>4)<<4|d[i+2]>>4;hist[h]=(hist[h]||0)+1;if(hist[h]>best){best=hist[h];bg=i;}}
+    const b=[d[bg],d[bg+1],d[bg+2]],ink=(X,Y,w,h)=>{let s=0,n=0;for(let j=Math.max(0,Y/q|0);j<Math.min(sh,(Y+h)/q);j++)for(let i=Math.max(0,X/q|0);i<Math.min(sw,(X+w)/q);i++){const p=(j*sw+i)*4;n++;if(Math.abs(d[p]-b[0])+Math.abs(d[p+1]-b[1])+Math.abs(d[p+2]-b[2])>110)s++;}return n?s/n:1;};
+    x.lineWidth=3;x.strokeStyle='#C62828';x.beginPath();x.moveTo(cw/2,0);x.lineTo(cw/2,ch);x.stroke();
+    x.strokeStyle='#222';x.beginPath();x.moveTo(0,ch/2);x.lineTo(cw,ch/2);x.stroke();
+    const pts=[];
+    state.objects.forEach((o,i)=>{const e=endPoints(o),X=v=>v.x*k,Y=v=>ch-v.y*k;
+      const mx=e.reduce((s,v)=>s+X(v),0)/e.length,my=e.reduce((s,v)=>s+Y(v),0)/e.length;
+      e.forEach(v=>pts.push({X:X(v),Y:Y(v),dx:X(v)-mx,dy:Y(v)-my,no:o.label||String(i+1),t:sg(v.x-state.W/2)+', '+sg(v.y-state.D/2)}));});
+    const F='700 '+fs+'px "Hiragino Sans","Noto Sans JP",Meiryo,sans-serif';x.font=F;x.textBaseline='middle';
+    const pad=fs*0.35,h=fs*1.45,done=[];
+    const hit=(a,X,Y,w,H)=>Math.max(0,Math.min(a.x+a.w,X+w)-Math.max(a.x,X))*Math.max(0,Math.min(a.y+a.h,Y+H)-Math.max(a.y,Y));
+    pts.forEach(p=>{
+      const nw=x.measureText(p.no).width+pad*2,w=nw+x.measureText(p.t).width+pad*2;let bc=1e9,bp=null;
+      for(let r=0;r<4;r++)for(let a=0;a<16;a++){
+        const an=a*Math.PI/8,g=fs*(0.9+r*0.9),X=p.X+Math.cos(an)*(w/2+g)-w/2,Y=p.Y+Math.sin(an)*(h/2+g)-h/2;
+        if(X<4||Y<4||X+w>cw-4||Y+h>ch-4)continue;
+        let s=r*0.25+ink(X,Y,w,h)*9;
+        done.forEach(o=>{s+=hit(o,X-4,Y-4,w+8,h+8)/(w*h)*30;});
+        pts.forEach(o=>{if(o.X>X-10&&o.X<X+w+10&&o.Y>Y-10&&o.Y<Y+h+10)s+=8;});
+        if(p.dx||p.dy)s-=(Math.cos(an)*p.dx+Math.sin(an)*p.dy)/Math.hypot(p.dx,p.dy)*0.3;
+        if(s<bc){bc=s;bp={x:X,y:Y,w:w,h:h,nw:nw,p:p};}
+      }
+      done.push(bp||{x:Math.max(4,Math.min(cw-w-4,p.X)),y:Math.max(4,Math.min(ch-h-4,p.Y)),w:w,h:h,nw:nw,p:p});
+    });
+    x.strokeStyle='#C2185B';x.lineWidth=2.5;
+    done.forEach(o=>{x.beginPath();x.moveTo(o.p.X,o.p.Y);x.lineTo(Math.max(o.x,Math.min(o.x+o.w,o.p.X)),Math.max(o.y,Math.min(o.y+o.h,o.p.Y)));x.stroke();});
+    done.forEach(o=>{
+      x.fillStyle='rgba(255,255,255,.93)';x.fillRect(o.x,o.y,o.w,o.h);x.fillStyle='#C2185B';x.fillRect(o.x,o.y,o.nw,o.h);
+      x.lineWidth=2;x.strokeRect(o.x,o.y,o.w,o.h);
+      x.fillStyle='#fff';x.fillText(o.p.no,o.x+pad,o.y+o.h/2+1);x.fillStyle='#111';x.fillText(o.p.t,o.x+o.nw+pad,o.y+o.h/2+1);});
+    pts.forEach(p=>{x.beginPath();x.arc(p.X,p.Y,fs*0.26,0,7);x.fillStyle='#C2185B';x.fill();x.lineWidth=2.5;x.strokeStyle='#fff';x.stroke();x.strokeStyle='#C2185B';});
+    x.fillStyle='#222';x.font=F.replace('700','400');
+    x.fillText('番号　横, 奥行（m）　赤線と黒線の交点が0。横は右が＋、奥行は図の上が＋。長い障害物は両端の2点。',pad*2,ch+foot/2,cw-pad*4);
+    return c;
+  }
+  btn.onclick=()=>{
+    if(!state.objects.length){msg.textContent='障害物がまだありません';return;}
+    msg.textContent='';canvas=draw();made=sig();im.src=canvas.toDataURL('image/png');box.hidden=false;
+  };
+  save.onclick=()=>canvas.toBlob(async bl=>{
+    try{await saveModel(exportName()+'_座標.png',new Uint8Array(await bl.arrayBuffer()),'image/png');msg.textContent='保存しました';}
+    catch(err){exportFail(msg,err);}
+  },'image/png');
+  /* 並べ直したら、古い数字の図は消す */
+  coordStale=()=>{if(!box.hidden&&sig()!==made){box.hidden=true;msg.textContent='障害物が動いたので、作り直してください';}};
 })();
 (function loop(){requestAnimationFrame(loop);controls.update();renderer.render(scene,camera);})();
 })();
