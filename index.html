@@ -129,13 +129,13 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
     </details>
     <div class="row"><button id="clearAll" type="button" class="danger">すべて消す</button></div>
 
-    <h2>② AIの読み取り結果を並べる</h2>
-    <p class="note" style="margin-top:0">画像とお願い文をAIに貼り、返ってきたCSVを下に貼って「並べる」。</p>
+    <h2>② Claudeの読み取り結果を並べる</h2>
+    <p class="note" style="margin-top:0">画像とお願い文をClaude（無料版でも可）に貼り、返ってきたCSVを下に貼って「並べる」。</p>
     <div id="cropPrev" hidden><img id="cropImg" alt="切り抜いたコース図" style="width:100%;border:1px solid var(--line);border-radius:6px"></div>
     <div class="row"><button id="copyImg" type="button">画像をコピー</button><button id="copyPrompt" type="button">お願い文をコピー</button></div>
     <div class="row"><span id="promptMsg" class="msg" style="margin-left:0"></span></div>
-    <textarea id="promptText" readonly aria-label="AIへのお願い文" style="height:90px"></textarea>
-    <textarea id="importText" aria-label="AIが出力したCSVを貼り付け" placeholder="ここにAIの出力したCSVを貼り付け"></textarea>
+    <textarea id="promptText" readonly aria-label="Claudeへのお願い文" style="height:90px"></textarea>
+    <textarea id="importText" aria-label="Claudeが出力したCSVを貼り付け" placeholder="ここにClaudeの出力したCSVを貼り付け"></textarea>
     <div class="row"><button id="importBtn" type="button" class="primary">並べる</button><span id="importMsg" class="msg"></span></div>
 
     <h2>保存したコース</h2>
@@ -2587,7 +2587,7 @@ document.getElementById('copyImg').onclick=async()=>{
   try{
     const blob=new Promise(r=>cv.toBlob(r,'image/png'));
     await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
-    done('画像をコピーしました。AIのチャットに貼ってください');
+    done('画像をコピーしました。Claudeのチャットに貼ってください');
   }catch(_){done('コピーできませんでした。上の画像を長押し（右クリック）してコピーしてください');}
 };
 /* ---------- コースの保存（この端末のブラウザの中に保存。端末をまたいでは共有されません） ---------- */
