@@ -114,7 +114,7 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
     </div>
   </div>
   <aside>
-    <h1>コース配置 試作版 <span style="font-size:11px;font-weight:400;color:var(--muted)">版 v42</span></h1>
+    <h1>コース配置 試作版 <span style="font-size:11px;font-weight:400;color:var(--muted)">版 v43</span></h1>
 
     <h2>① コース図を選ぶ</h2>
     <input id="img" class="file" type="file" accept="image/*" aria-label="コース図の画像を選ぶ">
@@ -136,8 +136,7 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
     <div id="cropPrev" hidden><img id="cropImg" alt="切り抜いたコース図" style="width:100%;border:1px solid var(--line);border-radius:6px"></div>
     <div class="row"><button id="copyBoth" type="button" class="primary">画像とお願い文をコピー</button></div>
     <div class="row"><span id="promptMsg" class="msg" style="margin-left:0"></span></div>
-    <details id="copyOne"><summary>片方しか貼れないとき</summary><div class="row"><button id="copyImg" type="button">画像だけコピー</button><button id="copyPrompt" type="button">お願い文だけコピー</button></div></details>
-    <textarea id="promptText" readonly aria-label="Claudeへのお願い文" style="height:90px"></textarea>
+    <details id="copyOne"><summary>片方しか貼れないとき</summary><div class="row"><button id="copyImg" type="button">画像だけコピー</button><button id="copyPrompt" type="button">お願い文だけコピー</button></div><textarea id="promptText" readonly aria-label="Claudeへのお願い文" style="height:90px"></textarea></details>
     <textarea id="importText" aria-label="Claudeが出力したCSVを貼り付け" placeholder="ここにClaudeの出力したCSVを貼り付け"></textarea>
     <div class="row"><button id="importBtn" type="button" class="primary">並べる</button><span id="importMsg" class="msg"></span></div>
 
