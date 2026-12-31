@@ -112,7 +112,7 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
     </div>
   </div>
   <aside>
-    <h1>コース配置 試作版 <span style="font-size:11px;font-weight:400;color:var(--muted)">版 v35</span></h1>
+    <h1>コース配置 試作版 <span style="font-size:11px;font-weight:400;color:var(--muted)">版 v36</span></h1>
 
     <h2>① コース図を選ぶ</h2>
     <input id="img" class="file" type="file" accept="image/*" aria-label="コース図の画像を選ぶ">
@@ -146,6 +146,10 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
     <h2>③ 3Dファイルで書き出す（ARで試す用）</h2>
     <p class="note">ARでは、先に地面を映して少し動かしてから出すと、ずれにくくなります。</p>
     <div class="row"><label class="f">ファイル名に付ける名前（任意）<input id="courseName" type="text" maxlength="30" placeholder="例：ラージ決勝"></label></div>
+    <div id="arBox" hidden>
+      <div class="row"><button id="arBtn" type="button" class="primary">ARで開く（保存しない）</button></div>
+      <div class="row" id="arAgain" hidden><a id="arLink" rel="ar"><img id="arImg" alt="ARを開く" width="150" height="40"></a><span class="note" style="margin:0">開かないときは、ここをタップ</span></div>
+    </div>
     <div class="row"><button id="usdzBtn" type="button" class="primary">USDZで書き出す（iPhone・iPad用）</button></div>
     <p class="note" style="margin-top:0">保存した.usdzをタップするとARで開きます。</p>
     <div class="row"><span id="exportMsg" class="msg"></span></div>
@@ -2806,6 +2810,28 @@ document.getElementById('usdzBtn').onclick=async()=>{
     msg.textContent+='（'+(u8.length/1048576).toFixed(2)+'MB）';
   }catch(err){exportFail(msg,err);}
 };
+/* ARで開く：iPad・iPhoneのSafariだけ。保存せず、その場で作った.usdzをQuick Lookに渡す（実寸のまま、拡大縮小はしない） */
+(function(){
+  const link=document.getElementById('arLink'),again=document.getElementById('arAgain'),btn=document.getElementById('arBtn'),msg=document.getElementById('exportMsg');
+  if(!(link.relList&&link.relList.supports&&link.relList.supports('ar')))return;
+  document.getElementById('arBox').hidden=false;
+  document.getElementById('usdzBtn').classList.remove('primary');
+  document.getElementById('arImg').src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="150" height="40"><rect width="150" height="40" rx="6" fill="#3E7A45"/><text x="62" y="26" font-size="15" font-family="sans-serif" font-weight="700" fill="#fff" text-anchor="middle">ARを開く</text></svg>');
+  let url=null;
+  btn.onclick=async()=>{
+    if(!state.objects.length){msg.textContent='障害物がまだありません';return;}
+    if(!THREE.USDZExporter||typeof fflate==='undefined'){msg.textContent='USDZの部品を読み込めていません（ネットの接続を確かめてください）';return;}
+    btn.disabled=true;again.hidden=true;msg.textContent='作成中…';
+    try{
+      const u8=await new THREE.USDZExporter().parse(buildExportScene(exportOpts(true)));
+      if(url)URL.revokeObjectURL(url);
+      url=URL.createObjectURL(new Blob([u8],{type:'model/vnd.usdz+zip'}));
+      link.href=url+'#allowsContentScaling=0';link.download=exportName()+'.usdz';
+      again.hidden=false;msg.textContent='';link.click();
+    }catch(err){msg.textContent='ARを開けませんでした：'+(err&&err.message||'');}
+    btn.disabled=false;
+  };
+})();
 (function loop(){requestAnimationFrame(loop);controls.update();renderer.render(scene,camera);})();
 })();
 
