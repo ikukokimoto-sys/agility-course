@@ -46,7 +46,7 @@ body{height:100%;margin:0;background:var(--panel);color:var(--ink);
 .overlay-br button{background:rgba(255,255,255,.92);color:#1C2620;border:1px solid rgba(0,0,0,.12)}
 .overlay-br button.on{background:#1F5FA8;color:#fff;border-color:#1F5FA8}
 .overlay button{background:rgba(255,255,255,.92);color:#1C2620;border:1px solid rgba(0,0,0,.12)}
-.overlay button.on{background:#C2185B;color:#fff;border-color:#C2185B;opacity:1}
+.overlay button.on{background:#1F5FA8;color:#fff;border-color:#1F5FA8;opacity:1}
 #undoBtn:disabled{opacity:.4;cursor:default}
 aside{width:340px;flex:none;overflow-y:auto;border-left:1px solid var(--line);padding:20px 18px 32px}
 h1{font-size:19px;margin:0 0 2px;font-weight:700;letter-spacing:.02em}
@@ -114,7 +114,7 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
     </div>
   </div>
   <aside>
-    <h1>コース配置 試作版 <span style="font-size:11px;font-weight:400;color:var(--muted)">版 v41</span></h1>
+    <h1>コース配置 試作版 <span style="font-size:11px;font-weight:400;color:var(--muted)">版 v42</span></h1>
 
     <h2>① コース図を選ぶ</h2>
     <input id="img" class="file" type="file" accept="image/*" aria-label="コース図の画像を選ぶ">
@@ -2931,7 +2931,7 @@ document.getElementById('usdzBtn').onclick=async()=>{
   /* 並べ直したら、古い数字の図は消す */
   coordStale=()=>{if(!box.hidden&&sig()!==made){box.hidden=true;msg.textContent='障害物が動いたので、作り直してください';}};
 })();
-/* メイン画面に座標を出す：障害物の横に小さな札を重ねて描く。中心が0（下の表と同じ数字） */
+/* メイン画面に座標を出す：障害物の横に小さな数字だけを描き、選んだ障害物だけ札にする。中心が0（下の表と同じ数字） */
 (function(){
   const cv=document.createElement('canvas'),x=cv.getContext('2d'),btn=document.getElementById('coordShow');
   cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
@@ -2944,7 +2944,7 @@ document.getElementById('usdzBtn').onclick=async()=>{
   function collect(){
     pts=[];
     state.objects.forEach((o,i)=>{const e=endPoints(o);
-      e.forEach((v,j)=>pts.push({id:i+':'+j,sel:o===state.selected,no:o.label||String(i+1),a:'横 '+sg(v.x-state.W/2),b:'奥 '+sg(v.y-state.D/2),
+      e.forEach((v,j)=>pts.push({id:i+':'+j,sel:o===state.selected,no:o.label||String(i+1),t:(o===state.selected?'横 '+sg(v.x-state.W/2)+'  奥 '+sg(v.y-state.D/2):sg(v.x-state.W/2).replace('+','')+', '+sg(v.y-state.D/2).replace('+','')),
         w:new THREE.Vector3(fromX(v.x),0,fromY(v.y)),o:e.length>1?e[1-j]:null}));});
     pts.forEach(p=>{if(p.o)p.o=new THREE.Vector3(fromX(p.o.x),0,fromY(p.o.y));});
     pts.sort((a,b)=>b.sel-a.sel);dirty=false;last='';
@@ -2960,35 +2960,34 @@ document.getElementById('usdzBtn').onclick=async()=>{
     const scr=v=>{const q=v.clone().project(camera);return {X:(q.x+1)*W/2,Y:(1-q.y)*H/2,z:q.z};};
     /* the closer the view, the larger the text */
     const ppm=H/(2*camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360));
-    const fs=Math.max(9.5,Math.min(14,7+ppm*0.22)),pad=3,lh=fs*1.18,h=lh*2+4,done=[],bars=[[0,0,W,W<600?36:52],[0,H-(W<600?38:56),W,H]];
+    const fs=Math.max(9,Math.min(13,6.5+ppm*0.2)),pad=3,done=[],bars=[[0,0,W,W<600?36:52],[0,H-(W<600?38:56),W,H]];
     const font=(w,s)=>{x.font=w+' '+s+'px "Hiragino Sans","Noto Sans JP",Meiryo,sans-serif';};
     const hit=(a,X,Y,w,g)=>Math.max(0,Math.min(a.x+a.w,X+w)-Math.max(a.x,X))*Math.max(0,Math.min(a.y+a.h,Y+g)-Math.max(a.y,Y));
     const vis=pts.map(p=>Object.assign({p:p},scr(p.w))).filter(s=>s.z<1&&s.X>0&&s.X<W&&s.Y>0&&s.Y<H);
-    x.textBaseline='middle';font(700,fs);
+    x.textBaseline='middle';
     vis.forEach(s=>{
-      const p=s.p,nw=x.measureText(p.no).width+pad*2,w=nw+Math.max(x.measureText(p.a).width,x.measureText(p.b).width)+pad*2;
+      const p=s.p;font(p.sel?700:500,p.sel?fs+3:fs);
+      const w=x.measureText(p.t).width+(p.sel?pad*4:2),h=p.sel?fs*2.1:fs*1.15;
       let ox=0,oy=0;if(p.o){const q=scr(p.o),l=Math.hypot(s.X-q.X,s.Y-q.Y)||1;ox=(s.X-q.X)/l;oy=(s.Y-q.Y)/l;}
       let bc=1e9,bp=null;
       for(let k=0;k<5;k++)for(let a=0;a<12;a++){
-        const an=a*Math.PI/6,g=6+k*fs*0.9,X=s.X+Math.cos(an)*(w/2+g)-w/2,Y=s.Y+Math.sin(an)*(h/2+g)-h/2;
+        const an=a*Math.PI/6,g=(p.sel?8:6)+k*fs*0.8,X=s.X+Math.cos(an)*(w/2+g)-w/2,Y=s.Y+Math.sin(an)*(h/2+g)-h/2;
         if(X<2||Y<2||X+w>W-2||Y+h>H-2)continue;
         let ov=0;done.forEach(d=>{ov+=hit(d,X-1,Y-1,w+2,h+2)/(w*h);});
         let c=k*0.35+ov*30-(Math.cos(an)*ox+Math.sin(an)*oy)*0.6+(keep[p.id]===k*12+a?-0.7:0);
         bars.forEach(b=>{c+=hit({x:b[0],y:b[1],w:b[2]-b[0],h:b[3]-b[1]},X,Y,w,h)/(w*h)*6;});
         vis.forEach(o=>{if(o!==s&&o.X>X-3&&o.X<X+w+3&&o.Y>Y-3&&o.Y<Y+h+3)c+=2;});
-        if(c<bc){bc=c;bp={x:X,y:Y,w:w,h:h,nw:nw,s:s,ov:ov,c:k*12+a};}
+        if(c<bc){bc=c;bp={x:X,y:Y,w:w,h:h,s:s,ov:ov,c:k*12+a};}
       }
       if(!bp||bp.ov>0.12)return;          /* no room: only the dot. Zooming in makes room */
       keep[p.id]=bp.c;done.push(bp);
     });
-    x.lineWidth=1.2;
-    done.forEach(d=>{const s=d.s;x.strokeStyle=s.p.sel?'#1F5FA8':'#C2185B';x.beginPath();x.moveTo(s.X,s.Y);x.lineTo(Math.max(d.x,Math.min(d.x+d.w,s.X)),Math.max(d.y,Math.min(d.y+d.h,s.Y)));x.stroke();});
-    vis.forEach(s=>{x.beginPath();x.arc(s.X,s.Y,3,0,7);x.fillStyle=s.p.sel?'#1F5FA8':'#C2185B';x.fill();x.strokeStyle='#fff';x.stroke();});
-    done.forEach(d=>{const p=d.s.p,col=p.sel?'#1F5FA8':'#C2185B';
-      x.fillStyle='rgba(255,255,255,.9)';x.fillRect(d.x,d.y,d.w,d.h);x.fillStyle=col;x.fillRect(d.x,d.y,d.nw,d.h);
-      x.strokeStyle=col;x.strokeRect(d.x,d.y,d.w,d.h);
-      x.fillStyle='#fff';x.fillText(p.no,d.x+pad,d.y+d.h/2+0.5);
-      x.fillStyle='#111';x.fillText(p.a,d.x+d.nw+pad,d.y+2+lh/2+0.5);x.fillText(p.b,d.x+d.nw+pad,d.y+2+lh*1.5+0.5);});
+    done.forEach(d=>{const s=d.s;if(!s.p.sel&&d.c<24)return;x.lineWidth=s.p.sel?1.2:0.7;x.strokeStyle=s.p.sel?'#1F5FA8':'#55605A';x.beginPath();x.moveTo(s.X,s.Y);x.lineTo(Math.max(d.x,Math.min(d.x+d.w,s.X)),Math.max(d.y,Math.min(d.y+d.h,s.Y)));x.stroke();});
+    vis.forEach(s=>{x.beginPath();x.arc(s.X,s.Y,s.p.sel?3:1.6,0,7);x.fillStyle=s.p.sel?'#1F5FA8':'#333';x.fill();});
+    x.lineJoin='round';
+    done.slice().reverse().forEach(d=>{const p=d.s.p,y=d.y+d.h/2+0.5;font(p.sel?700:500,p.sel?fs+3:fs);
+      if(p.sel){x.fillStyle='#fff';x.fillRect(d.x,d.y,d.w,d.h);x.strokeStyle='#1F5FA8';x.lineWidth=1.2;x.strokeRect(d.x,d.y,d.w,d.h);x.fillStyle='#111';x.fillText(p.t,d.x+pad*2,y);return;}
+      x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=3;x.strokeText(p.t,d.x+1,y);x.fillStyle='#222';x.fillText(p.t,d.x+1,y);});
   };
 })();
 (function loop(){requestAnimationFrame(loop);controls.update();renderer.render(scene,camera);coordLabels();})();
