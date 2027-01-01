@@ -96,6 +96,7 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
   #view{flex:none;height:56vh}
   aside{width:auto;flex:1;border-left:0;border-top:1px solid var(--line)}
 }
+a.btn{font-size:13.5px;border-radius:6px;border:1px solid var(--turf);display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -114,7 +115,7 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
     </div>
   </div>
   <aside>
-    <h1><img src="icon-192.png" alt="" width="28" height="28" style="border-radius:7px;vertical-align:-7px;margin-right:8px">コース配置 試作版 <span style="font-size:11px;font-weight:400;color:var(--muted)">版 v46</span></h1>
+    <h1><img src="icon-192.png" alt="" width="28" height="28" style="border-radius:7px;vertical-align:-7px;margin-right:8px">コース配置 試作版 <span style="font-size:11px;font-weight:400;color:var(--muted)">版 v47</span></h1>
 
     <h2>① コース図を選ぶ</h2>
     <input id="img" class="file" type="file" accept="image/*" aria-label="コース図の画像を選ぶ">
@@ -132,11 +133,11 @@ textarea{width:100%;height:96px;font-family:ui-monospace,Consolas,monospace;font
     <div class="row"><button id="clearAll" type="button" class="danger">すべて消す</button></div>
 
     <h2>② Claudeの読み取り結果を並べる</h2>
-    <p class="note" style="margin-top:0">画像とお願い文を<a href="https://claude.ai/new" target="_blank" rel="noopener" style="color:var(--accent,#2f6f3e);font-weight:600">Claude</a>（無料版でも可）に貼り、返ってきたCSVを下に貼って「並べる」。</p>
+    <p class="note" style="margin-top:0">画像をコピーしてClaude（無料版でも可）を開き、画像を貼って送ります。お願い文は入力欄に入っています。返ってきたCSVを下に貼って「並べる」。</p>
     <div id="cropPrev" hidden><img id="cropImg" alt="切り抜いたコース図" style="width:100%;border:1px solid var(--line);border-radius:6px"></div>
-    <div class="row"><button id="copyBoth" type="button" class="primary">画像とお願い文をコピー</button></div>
+    <div class="row"><button id="copyImg" type="button" class="primary">画像をコピー</button><a id="openClaude" class="btn primary" href="https://claude.ai/new" target="_blank" rel="noopener">Claudeを開く</a></div>
     <div class="row"><span id="promptMsg" class="msg" style="margin-left:0"></span></div>
-    <details id="copyOne"><summary>片方しか貼れないとき</summary><div class="row"><button id="copyImg" type="button">画像だけコピー</button><button id="copyPrompt" type="button">お願い文だけコピー</button></div><textarea id="promptText" readonly aria-label="Claudeへのお願い文" style="height:90px"></textarea></details>
+    <details id="copyOne"><summary>お願い文が入っていないとき</summary><div class="row"><button id="copyPrompt" type="button">お願い文をコピー</button></div><textarea id="promptText" readonly aria-label="Claudeへのお願い文" style="height:90px"></textarea></details>
     <textarea id="importText" aria-label="Claudeが出力したCSVを貼り付け" placeholder="ここにClaudeの出力したCSVを貼り付け"></textarea>
     <div class="row"><button id="importBtn" type="button" class="primary">並べる</button><span id="importMsg" class="msg"></span></div>
 
@@ -2598,16 +2599,11 @@ document.getElementById('copyPrompt').onclick=async()=>{
   catch(_){t.focus();t.select();m.textContent='選択しました。Ctrl+Cでコピーできます';}
   setTimeout(()=>m.textContent='',2500);
 };
-/* 画像とお願い文を1回でコピー（貼る先が両方受け取らないときは、下の1つずつのボタンを使う） */
-document.getElementById('copyBoth').onclick=async()=>{
-  const m=document.getElementById('promptMsg'),cv=state.texture&&state.texture.image;
-  if(!cv||!cv.toBlob){m.textContent='先に、コース図の画像を選んでください';return;}
-  m.textContent='コピー中…';
-  try{
-    await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise(r=>cv.toBlob(r,'image/png')),'text/plain':new Blob([buildPrompt()],{type:'text/plain'})})]);
-    m.textContent='コピーしました。Claudeのチャットに貼ってください';
-  }catch(_){m.textContent='まとめてコピーできませんでした。1つずつコピーしてください';document.getElementById('copyOne').open=true;}
-};
+/* お願い文を入力欄に入れた状態でClaudeを開く（押した時点の内容で作る） */
+const openClaude=document.getElementById('openClaude');
+function claudeUrl(){return 'https://claude.ai/new?q='+encodeURIComponent(buildPrompt());}
+openClaude.href=claudeUrl();
+openClaude.addEventListener('click',()=>{openClaude.href=claudeUrl();});
 /* 画像をコピー（右クリックの代わり） */
 document.getElementById('copyImg').onclick=async()=>{
   const m=document.getElementById('promptMsg'),cv=state.texture&&state.texture.image;
@@ -2616,7 +2612,7 @@ document.getElementById('copyImg').onclick=async()=>{
   try{
     const blob=new Promise(r=>cv.toBlob(r,'image/png'));
     await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
-    done('画像をコピーしました。Claudeのチャットに貼ってください');
+    done('画像をコピーしました。Claudeを開いて貼ってください');
   }catch(_){done('コピーできませんでした。上の画像を長押し（右クリック）してコピーしてください');}
 };
 /* ---------- コースの保存（この端末のブラウザの中に保存。端末をまたいでは共有されません） ---------- */
